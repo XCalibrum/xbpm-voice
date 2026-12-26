@@ -1,0 +1,12 @@
+{
+  "id": "voice",
+  "name": "XBPM Voice",
+  "version": "0.1.0",
+  "api_version": 1,
+  "module": "voice_addon",
+  "layer": true,
+  "description": {
+    "pl": "Dyktowanie treści do pól. Mowa jest rozpoznawana na serwerze XBPM, nagrania nie są zapisywane.",
+    "en": "Dictate into fields. Speech is recognised on the XBPM server, recordings are not stored."
+  }
+}

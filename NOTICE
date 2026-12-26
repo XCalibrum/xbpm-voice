@@ -1,0 +1,9 @@
+XBPM Voice
+Copyright 2026 Calibrum Sp. z o.o.
+
+Licensed under the Apache License, Version 2.0.
+
+The add-on downloads, at the administrator's request, the NVIDIA Parakeet TDT 0.6B v3 model
+(CC BY 4.0, author: NVIDIA, ONNX int8 export) and the onnx-asr library (MIT).
+
+web/index.js contains icons from Lucide (https://lucide.dev), ISC License, Copyright (c) Lucide Contributors.
