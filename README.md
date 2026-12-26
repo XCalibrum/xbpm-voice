@@ -4,6 +4,8 @@ An add-on for [XBPM](https://github.com/XCalibrum/abpm): dictate into text field
 running on the XBPM server (NVIDIA Parakeet TDT 0.6B v3, 25 languages including Polish). Recordings are not stored
 and do not leave the server. Polski opis: [README.pl.md](README.pl.md).
 
+**Requires XBPM 0.4.4 or newer.**
+
 ## Install
 
 1. In XBPM (with add-on support) open **Settings → Add-ons** and click **Install XBPM Voice**, or install

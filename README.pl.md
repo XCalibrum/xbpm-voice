@@ -4,6 +4,8 @@ Dodatek do [XBPM](https://github.com/XCalibrum/abpm): dyktowanie do pól tekstow
 na serwerze XBPM (NVIDIA Parakeet TDT 0.6B v3, 25 języków, w tym polski). Nagrania nie są zapisywane i nie
 opuszczają serwera.
 
+**Wymaga XBPM 0.4.4 lub nowszego.**
+
 ## Instalacja
 
 1. W XBPM (z obsługą dodatków) otwórz **Ustawienia → Dodatki** i kliknij **Zainstaluj XBPM Voice** albo zainstaluj
