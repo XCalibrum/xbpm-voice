@@ -1,11 +1,41 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Interfejs dodatku: `Settings` (Ustawienia → Dodatki) i `Layer` (mikrofon przy polach na każdym ekranie). */
-import { api, humanMessage, ui } from "@xbpm/sdk";
+import { api, humanMessage, ui, useCurrentUser } from "@xbpm/sdk";
 import { useCallback, useEffect, useState } from "react";
 import { VOICE_CHANGED, voiceStatus, type VoiceStatus } from "./api";
 import { useTexts } from "./texts";
+import { MAX_SECONDS, MIN_SECONDS, clampSeconds, loadAutoEnter, saveAutoEnter, type AutoEnter } from "./settings";
 
 export { VoiceLayer as Layer } from "./layer";
+
+/** „Auto Enter po ciszy”: każdy ustawia dla siebie, w tej przeglądarce. */
+function AutoEnterSettings() {
+  const t = useTexts();
+  const { Switch, TextField } = ui;
+  const userId = useCurrentUser().user?.id;
+  const [value, setValue] = useState(() => loadAutoEnter(userId));
+  useEffect(() => setValue(loadAutoEnter(userId)), [userId]);
+  const change = (next: AutoEnter) => {
+    saveAutoEnter(userId, next);
+    setValue(next);
+  };
+  return (
+    <div className="space-y-2">
+      <Switch checked={value.enabled} onChange={(enabled) => change({ ...value, enabled })} label={t("auto_enter")} />
+      {value.enabled && (
+        <>
+          <TextField
+            type="number"
+            label={t("auto_enter_seconds", { min: String(MIN_SECONDS), max: String(MAX_SECONDS) })}
+            value={String(value.seconds)}
+            onCommit={(seconds) => change({ ...value, seconds: clampSeconds(seconds) })}
+          />
+          <p className="text-xs text-muted">{t("auto_enter_hint")}</p>
+        </>
+      )}
+    </div>
+  );
+}
 
 export function Settings() {
   const t = useTexts();
@@ -52,6 +82,7 @@ export function Settings() {
       <p className="text-sm">{status.installed ? t("installed") : installing ? t("installing") : t("offer", { mb: String(status.download_mb) })}</p>
       {(problem || status.error) && <Alert>{problem || status.error}</Alert>}
       <p className="text-xs text-muted">{t("model", { model: status.model })}</p>
+      {status.installed && <AutoEnterSettings />}
       {status.installed ? (
         <Button variant="ghost" onClick={() => setRemoving(true)}>
           {t("remove")}

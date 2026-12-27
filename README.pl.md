@@ -15,4 +15,13 @@ opuszczają serwera.
 
 Model zainstalowany, gdy dyktowanie było częścią XBPM, zostaje znaleziony i użyty.
 
+## Auto Enter po ciszy
+
+Domyślnie wyłączone. Włącza się w **Ustawienia → Dodatki → XBPM Voice** (osobno dla użytkownika i przeglądarki),
+z liczbą sekund ciszy od 3 do 60. Po wstawieniu tekstu widać odliczanie, a potem XBPM Voice naciska Enter w polu:
+wysyła wiadomość w rozmowie albo formularz z polem jednowierszowym. W polu wielowierszowym, które samo nie wysyła
+po Enter, nic się nie wysyła. Dalsza mowa dopisuje tekst i liczy od nowa. Enter nie zostanie naciśnięty po klawiszu,
+kliknięciu, przejściu do innego okna lub pola, ręcznej zmianie treści ani bez rozpoznanego tekstu. Mikrofon w czasie
+odliczania nadal słucha.
+
 Licencja: [Apache 2.0](LICENSE).

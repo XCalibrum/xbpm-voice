@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Mic, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { humanMessage, ui } from "@xbpm/sdk";
+import { humanMessage, ui, useCurrentUser } from "@xbpm/sdk";
 import { useTexts } from "./texts";
 import { css } from "./css";
 import { VOICE_CHANGED, transcribe, voiceStatus, type VoiceStatus } from "./api";
 import { dictationField, insertText } from "./field";
-import { record, type Recording } from "./recorder";
+import { record } from "./recorder";
+import { pressEnter } from "./enter";
+import { createDictation, type Phase } from "./session";
+import { loadAutoEnter } from "./settings";
 
 const SIZE = 28;
 const BARS = 9;
@@ -30,11 +33,9 @@ function spotOf(field: HTMLElement): Spot {
   };
 }
 
-type Phase = { name: "idle" } | { name: "listening" } | { name: "thinking" } | { name: "problem"; message: string };
-
 /**
  * XBPM Voice: gdy dodatek jest zainstalowany, przy polu z kursorem pojawia się mikrofon. Dyktowana treść trafia
- * w miejsce kursora. Koniec: przycisk „Gotowe” albo chwila ciszy.
+ * w miejsce kursora. Koniec: przycisk „Gotowe” albo chwila ciszy. Opcjonalnie auto Enter (`session.ts`).
  */
 export function VoiceLayer() {
   const t = useTexts();
@@ -44,9 +45,9 @@ export function VoiceLayer() {
   const [spot, setSpot] = useState<Spot | null>(null);
   const [phase, setPhase] = useState<Phase>({ name: "idle" });
   const [levels, setLevels] = useState<number[]>(() => Array<number>(BARS).fill(0));
-  const recording = useRef<Recording | null>(null);
   const target = useRef<HTMLElement | null>(null);
-  const request = useRef<AbortController | null>(null);
+  const session = useRef<ReturnType<typeof createDictation> | null>(null);
+  const userId = useCurrentUser().user?.id;
   const busy = phase.name !== "idle";
 
   useEffect(() => {
@@ -91,71 +92,33 @@ export function VoiceLayer() {
     };
   }, [anchor]);
 
-  const stopAll = useCallback(() => {
-    recording.current?.cancel();
-    recording.current = null;
-    request.current?.abort();
-    request.current = null;
-  }, []);
-  useEffect(() => stopAll, [stopAll]);
+  useEffect(() => () => session.current?.dispose(), []);
 
-  const cancel = useCallback(() => {
-    stopAll();
-    setPhase({ name: "idle" });
-    target.current?.focus();
-  }, [stopAll]);
-
-  const finish = useCallback(async () => {
-    const current = recording.current;
-    if (!current) return;
-    recording.current = null;
-    setPhase({ name: "thinking" });
-    const abort = new AbortController();
-    request.current = abort;
-    try {
-      const text = await transcribe(await current.stop(), abort.signal);
-      if (abort.signal.aborted) return;
-      if (!text) setPhase({ name: "problem", message: t("nothing") });
-      else {
-        const done = target.current && insertText(target.current, text);
-        setPhase(done ? { name: "idle" } : { name: "problem", message: t("lost", { text }) });
-      }
-    } catch (e) {
-      if (!abort.signal.aborted) setPhase({ name: "problem", message: humanMessage(e) });
-    }
-  }, [t]);
-
-  const start = async () => {
+  const start = () => {
     if (!field || !status) return;
+    session.current ??= createDictation({
+      record,
+      transcribe,
+      insert: insertText,
+      pressEnter,
+      errorMessage: humanMessage,
+      onPhase: setPhase,
+      onLevel: (level) => setLevels((prev) => [...prev.slice(1), level]),
+    });
     target.current = field;
     setLevels(Array<number>(BARS).fill(0));
-    setPhase({ name: "listening" });
-    try {
-      recording.current = await record({
-        maxSeconds: status.max_seconds,
-        onLevel: (level) => setLevels((prev) => [...prev.slice(1), level]),
-        onEnd: (ending) => {
-          if (ending === "nothing") {
-            stopAll();
-            setPhase({ name: "problem", message: t("nothing") });
-          } else void finish();
-        },
-      });
-    } catch {
-      setPhase({ name: "problem", message: t("denied") });
-    }
+    const autoEnter = loadAutoEnter(userId);
+    void session.current.start(field, { maxSeconds: status.max_seconds, autoEnterSeconds: autoEnter.enabled ? autoEnter.seconds : null });
   };
 
-  useEffect(() => {
-    if (!busy) return;
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation(); // Esc kończy słuchanie, nie zamyka okna pod spodem
-      cancel();
-    };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
-  }, [busy, cancel]);
+  const message = () => {
+    if (phase.name === "listening") return t("listening");
+    if (phase.name === "thinking") return t("thinking");
+    if (phase.name === "countdown") return t("countdown", { s: String(phase.left) });
+    if (phase.name !== "problem") return "";
+    if (phase.problem === "error") return phase.detail ?? "";
+    return t(phase.problem, { text: phase.detail ?? "" });
+  };
 
   if (!available || !spot) return null;
   const keep = (e: React.MouseEvent) => e.preventDefault(); // kursor zostaje w polu
@@ -169,7 +132,7 @@ export function VoiceLayer() {
           title={t("start")}
           style={spot.style}
           onMouseDown={keep}
-          onClick={() => void start()}
+          onClick={start}
           className="xv-mic"
         >
           <Mic size={14} aria-hidden />
@@ -183,21 +146,21 @@ export function VoiceLayer() {
           className="xv-panel"
           style={{ position: spot.host === document.body ? "fixed" : "absolute" }}
         >
-          {phase.name === "listening" && (
+          {(phase.name === "listening" || phase.name === "countdown") && (
             <div aria-hidden className="xv-bars">
               {levels.map((level, i) => (
                 <span key={i} className="xv-bar" style={{ height: `${Math.min(100, 12 + level * 700)}%` }} />
               ))}
             </div>
           )}
-          <p className="text-center text-sm">{phase.name === "listening" ? t("listening") : phase.name === "thinking" ? t("thinking") : phase.name === "problem" ? phase.message : ""}</p>
+          <p className="text-center text-sm">{message()}</p>
           <div className="flex gap-2">
             {phase.name === "listening" && (
-              <Button type="button" onClick={() => void finish()}>
+              <Button type="button" onClick={() => session.current?.done()}>
                 {t("done")}
               </Button>
             )}
-            <Button type="button" variant="ghost" onClick={cancel}>
+            <Button type="button" variant="ghost" onClick={() => session.current?.cancel()}>
               <X size={14} aria-hidden />
               {phase.name === "problem" ? t("close") : t("cancel")}
             </Button>

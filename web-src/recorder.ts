@@ -3,7 +3,7 @@
 
 export const RATE = 16_000;
 /** głośność (RMS), od której uznajemy, że ktoś mówi, i poniżej której jest cisza */
-const SPEECH = 0.03;
+export const SPEECH = 0.03;
 const QUIET = 0.015;
 const SILENCE_MS = 2000;
 const NOTHING_MS = 10_000;
@@ -12,7 +12,7 @@ const TICK_MS = 100;
 export type Ending = "silence" | "nothing" | "limit";
 
 /** Decyzja o końcu nagrania na podstawie kolejnych pomiarów głośności. */
-export function createSilenceDetector(maxSeconds: number) {
+export function createSilenceDetector(maxSeconds: number, nothingMs = NOTHING_MS) {
   let elapsed = 0;
   let quiet = 0;
   let spoke = false;
@@ -22,7 +22,7 @@ export function createSilenceDetector(maxSeconds: number) {
     quiet = level < QUIET ? quiet + TICK_MS : 0;
     if (elapsed >= maxSeconds * 1000) return "limit";
     if (spoke && quiet >= SILENCE_MS) return "silence";
-    if (!spoke && elapsed >= NOTHING_MS) return "nothing";
+    if (!spoke && elapsed >= nothingMs) return "nothing";
     return null;
   };
 }
@@ -68,7 +68,7 @@ export interface Recording {
   cancel: () => void;
 }
 
-export async function record(opts: { maxSeconds: number; onLevel: (level: number) => void; onEnd: (ending: Ending) => void }): Promise<Recording> {
+export async function record(opts: { maxSeconds: number; nothingMs?: number; onLevel: (level: number) => void; onEnd: (ending: Ending) => void }): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   const ctx = new AudioContext();
   const analyser = ctx.createAnalyser();
@@ -78,7 +78,7 @@ export async function record(opts: { maxSeconds: number; onLevel: (level: number
   const chunks: Blob[] = [];
   recorder.ondataavailable = (e) => chunks.push(e.data);
   recorder.start();
-  const detect = createSilenceDetector(opts.maxSeconds);
+  const detect = createSilenceDetector(opts.maxSeconds, opts.nothingMs);
   const buffer = new Float32Array(analyser.fftSize);
   const timer = setInterval(() => {
     analyser.getFloatTimeDomainData(buffer);

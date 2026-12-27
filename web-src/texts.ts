@@ -20,6 +20,12 @@ const PL: Record<string, string> = {
   close: "Zamknij",
   cancel: "Anuluj",
   delete: "Usuń",
+  countdown: "Enter za {s} s. Mów dalej albo naciśnij klawisz, żeby przerwać.",
+  moved: "Fokus zmienił okno lub pole, więc nie naciskam Enter.",
+  unrecognised: "Nie rozpoznałem dalszych słów, więc nie naciskam Enter.",
+  auto_enter: "Auto Enter po ciszy",
+  auto_enter_seconds: "Po ilu sekundach ciszy (od {min} do {max})",
+  auto_enter_hint: "Działa jak klawisz Enter, na przykład wysyła wiadomość w rozmowie. Mowa, klawisz, klik albo przejście do innego okna przerywa odliczanie.",
 };
 
 const EN: Record<string, string> = {
@@ -40,6 +46,12 @@ const EN: Record<string, string> = {
   close: "Close",
   cancel: "Cancel",
   delete: "Delete",
+  countdown: "Enter in {s} s. Keep speaking or press a key to stop.",
+  moved: "Focus moved to another window or field, so Enter is not pressed.",
+  unrecognised: "No further words recognised, so Enter is not pressed.",
+  auto_enter: "Auto Enter after silence",
+  auto_enter_seconds: "Seconds of silence ({min} to {max})",
+  auto_enter_hint: "Works like the Enter key, for example it sends a chat message. Speech, a key, a click or switching windows stops the countdown.",
 };
 
 export function useTexts() {

@@ -15,6 +15,14 @@ and do not leave the server. Polski opis: [README.pl.md](README.pl.md).
 
 If dictation was installed while it was part of XBPM, the model is found and reused.
 
+## Auto Enter after silence
+
+Off by default. Turn it on in **Settings → Add-ons → XBPM Voice** (per user and browser) and choose 3 to 60 seconds of
+silence. After the text is inserted a countdown is shown, then XBPM Voice presses Enter in the field: a chat message is
+sent, or a form with a single line field is submitted. In a multiline field that does not send on Enter nothing is sent.
+Further speech adds text and restarts the count. Enter is not pressed after a key, a click, a switch to another window
+or field, a manual edit, or when no text was recognised. The microphone stays on during the countdown.
+
 ## Development
 
 ```
