@@ -1,8 +1,8 @@
 # XBPM Voice
 
 An add-on for [XBPM](https://github.com/XCalibrum/abpm): dictate into text fields. Speech is recognised by a model
-running on the XBPM server (NVIDIA Parakeet TDT 0.6B v3, 25 languages including Polish). Recordings are not stored
-and do not leave the server. Polski opis: [README.pl.md](README.pl.md).
+running on the XBPM server (NVIDIA Parakeet TDT 0.6B v3, Canary 1B v2 or Nemotron Unified 0.6B, European languages including Polish).
+Recordings are not stored and do not leave the server. Polski opis: [README.pl.md](README.pl.md).
 
 **Requires XBPM 0.4.4 or newer.**
 
@@ -10,10 +10,26 @@ and do not leave the server. Polski opis: [README.pl.md](README.pl.md).
 
 1. In XBPM (with add-on support) open **Settings → Add-ons** and click **Install XBPM Voice**, or install
    [xbpm-voice.zip](https://github.com/XCalibrum/xbpm-voice/releases/latest/download/xbpm-voice.zip) from a file.
-2. In the **XBPM Voice** section click **Install** to download the libraries and the model (about 800 MB).
+2. In the **XBPM Voice** section click **Install** to download the libraries and a model (see below).
 3. A microphone appears next to the field you type in. The browser needs https or localhost.
 
 If dictation was installed while it was part of XBPM, the model is found and reused.
+
+## Models
+
+An administrator downloads and switches models in the same section. One model is in use for the whole server.
+
+| Model | Download | Language | Time for 10 s of speech |
+|---|---|---|---|
+| Parakeet TDT 0.6B v3 | about 800 MB | detected by the model | about 0.5 s |
+| Canary 1B v2 | about 1.2 GB | language of the XBPM interface | about 1.2 s |
+| Nemotron Unified 0.6B | about 800 MB | language of the XBPM interface | about 0.6 s |
+
+Times were measured on a 16 thread desktop CPU. On 100 clean Polish recordings (FLEURS dev) all three had a word
+error rate of 6.3 to 6.5%, so try them with your own voice and microphone.
+
+Nemotron uses a community ONNX export ([pisar](https://huggingface.co/pisar/nemotron-unified-asr-0.6b-sherpa-onnx), a
+pinned revision). Its language is written into the model file, so a change of language reloads the model.
 
 ## Auto Enter after silence
 

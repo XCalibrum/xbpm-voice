@@ -2,7 +2,7 @@
 import { Mic, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { humanMessage, ui, useCurrentUser } from "@xbpm/sdk";
+import { humanMessage, ui, useCurrentUser, useLocale } from "@xbpm/sdk";
 import { useTexts } from "./texts";
 import { css } from "./css";
 import { VOICE_CHANGED, transcribe, voiceStatus, type VoiceStatus } from "./api";
@@ -49,6 +49,10 @@ export function VoiceLayer() {
   const session = useRef<ReturnType<typeof createDictation> | null>(null);
   const userId = useCurrentUser().user?.id;
   const busy = phase.name !== "idle";
+  // modele, które same nie rozpoznają języka, dostają język interfejsu
+  const locale = useLocale();
+  const language = useRef(locale);
+  language.current = locale;
 
   useEffect(() => {
     const load = () => void voiceStatus().then(setStatus, () => setStatus(null));
@@ -98,7 +102,7 @@ export function VoiceLayer() {
     if (!field || !status) return;
     session.current ??= createDictation({
       record,
-      transcribe,
+      transcribe: (wav, signal) => transcribe(wav, language.current, signal),
       insert: insertText,
       pressEnter,
       errorMessage: humanMessage,

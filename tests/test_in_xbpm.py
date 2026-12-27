@@ -23,7 +23,7 @@ PACKAGE = Path(__file__).resolve().parents[1] / "dist" / "xbpm-voice.zip"
 WAV = {"Content-Type": "audio/wav"}
 
 
-def _recognize(frames: bytes) -> str:
+def _recognize(frames: bytes, language: str) -> str:
     return f" {len(frames) // 2} próbek "
 
 
@@ -34,14 +34,14 @@ async def _fake(client, settings, tmp_path: Path, *, fail: bool = False):
     assert r.status_code == 200, r.text
     assert r.json()["layer"] is True
 
-    def load(_site: Path, model_dir: Path):  # type: ignore[no-untyped-def]
+    def load(_site: Path, model_dir: Path, _model: object):  # type: ignore[no-untyped-def]
         if fail:
             raise RuntimeError("brak sieci")
         model_dir.mkdir(parents=True, exist_ok=True)
         return _recognize
 
     voice = client._transport.app.state.addons.load("voice").router.voice
-    voice._install, voice._load = (lambda site: None), load
+    voice._install, voice._load = (lambda site, packages: None), load
     return voice
 
 
@@ -68,8 +68,21 @@ async def test_install_then_transcribe_then_remove(client, settings, tmp_path):
     r = await client.post("/api/x/voice/transcribe", content=_wav(), headers=WAV)
     assert r.json() == {"text": "1600 próbek"}
 
-    assert (await client.delete("/api/x/voice/install")).json()["installed"] is False
-    assert not voice.model_dir.exists()
+    # drugi model: po pobraniu w użyciu, po usunięciu wraca pierwszy
+    assert (await client.post("/api/x/voice/install?model=canary")).status_code == 202
+    await voice.wait()
+    assert (await client.get("/api/x/voice/status")).json()["active"] == "canary"
+    r = await client.delete("/api/x/voice/install?model=canary")
+    assert r.json()["active"] == "parakeet"
+
+    await client.post("/api/x/voice/install?model=nemotron")
+    await voice.wait()
+    assert (await client.get("/api/x/voice/status")).json()["active"] == "nemotron"
+    assert (await client.delete("/api/x/voice/install?model=nemotron")).json()["active"] == "parakeet"
+
+    r = await client.delete("/api/x/voice/install?model=parakeet")
+    assert r.json()["installed"] is False
+    assert not (voice.root / "model").exists()
 
 
 async def test_wrong_format_and_too_long_recording(client, settings, tmp_path):

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Interfejs dodatku: `Settings` (Ustawienia → Dodatki) i `Layer` (mikrofon przy polach na każdym ekranie). */
 import { api, humanMessage, ui, useCurrentUser } from "@xbpm/sdk";
+import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { VOICE_CHANGED, voiceStatus, type VoiceStatus } from "./api";
+import { VOICE_CHANGED, voiceStatus, type VoiceModel, type VoiceStatus } from "./api";
 import { useTexts } from "./texts";
 import { MAX_SECONDS, MIN_SECONDS, clampSeconds, loadAutoEnter, saveAutoEnter, type AutoEnter } from "./settings";
 
@@ -21,17 +22,14 @@ function AutoEnterSettings() {
   };
   return (
     <div className="space-y-2">
-      <Switch checked={value.enabled} onChange={(enabled) => change({ ...value, enabled })} label={t("auto_enter")} />
+      <Switch checked={value.enabled} onChange={(enabled) => change({ ...value, enabled })} label={t("auto_enter")} info={t("auto_enter_hint")} />
       {value.enabled && (
-        <>
           <TextField
             type="number"
             label={t("auto_enter_seconds", { min: String(MIN_SECONDS), max: String(MAX_SECONDS) })}
             value={String(value.seconds)}
             onCommit={(seconds) => change({ ...value, seconds: clampSeconds(seconds) })}
           />
-          <p className="text-xs text-muted">{t("auto_enter_hint")}</p>
-        </>
       )}
     </div>
   );
@@ -42,7 +40,7 @@ export function Settings() {
   const { Alert, Button, ConfirmDialog } = ui;
   const [status, setStatus] = useState<VoiceStatus | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [removing, setRemoving] = useState(false);
+  const [removing, setRemoving] = useState<VoiceModel | null>(null);
   const load = useCallback(
     () =>
       voiceStatus().then(
@@ -59,17 +57,17 @@ export function Settings() {
   useEffect(() => {
     void load();
   }, [load]);
-  const installing = status?.installing === true;
+  const installing = !!status?.installing;
   useEffect(() => {
     if (!installing) return;
     const timer = setInterval(() => void load(), 3000);
     return () => clearInterval(timer);
   }, [installing, load]);
 
-  const change = async (method: "POST" | "DELETE") => {
+  const change = async (method: "POST" | "DELETE", model: string) => {
     setProblem(null);
     try {
-      setStatus(await api<VoiceStatus>("/x/voice/install", { method }));
+      setStatus(await api<VoiceStatus>(`/x/voice/install?model=${model}`, { method }));
       window.dispatchEvent(new Event(VOICE_CHANGED));
     } catch (e) {
       setProblem(humanMessage(e));
@@ -79,28 +77,51 @@ export function Settings() {
   if (!status) return problem ? <Alert>{problem}</Alert> : null;
   return (
     <div className="space-y-3">
-      <p className="text-sm">{status.installed ? t("installed") : installing ? t("installing") : t("offer", { mb: String(status.download_mb) })}</p>
+      {(installing || !status.installed) && <p className="text-sm">{installing ? t("installing") : t("offer")}</p>}
       {(problem || status.error) && <Alert>{problem || status.error}</Alert>}
-      <p className="text-xs text-muted">{t("model", { model: status.model })}</p>
+      <div className="space-y-1">
+        <p className="text-sm font-medium">{t("models")}</p>
+        <ul className="space-y-1">
+          {status.models.map((model) => (
+            <li key={model.id} className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 text-sm">{model.label}</span>
+              {status.active === model.id ? (
+                <span className="text-xs text-muted">{t("active")}</span>
+              ) : (
+                <Button disabled={installing} onClick={() => void change("POST", model.id)}>
+                  {status.installing === model.id
+                    ? t("downloading")
+                    : model.downloaded
+                      ? t("use")
+                      : t("download", { mb: String(model.download_mb) })}
+                </Button>
+              )}
+              {model.downloaded && (
+                <Button
+                  variant="ghost"
+                  disabled={installing}
+                  aria-label={t("remove", { model: model.label })}
+                  title={t("remove", { model: model.label })}
+                  onClick={() => setRemoving(model)}
+                >
+                  <Trash2 size={16} aria-hidden />
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted">{t("privacy")}</p>
+      </div>
       {status.installed && <AutoEnterSettings />}
-      {status.installed ? (
-        <Button variant="ghost" onClick={() => setRemoving(true)}>
-          {t("remove")}
-        </Button>
-      ) : (
-        <Button disabled={installing} onClick={() => void change("POST")}>
-          {t("install")}
-        </Button>
-      )}
       <ConfirmDialog
-        open={removing}
-        onOpenChange={setRemoving}
-        title={t("remove")}
-        message={t("remove_confirm")}
+        open={removing !== null}
+        onOpenChange={(open) => !open && setRemoving(null)}
+        title={t("remove", { model: removing?.label ?? "" })}
+        message={t("remove_confirm", { model: removing?.label ?? "" })}
         confirmLabel={t("delete")}
         onConfirm={() => {
-          setRemoving(false);
-          void change("DELETE");
+          if (removing) void change("DELETE", removing.id);
+          setRemoving(null);
         }}
       />
     </div>

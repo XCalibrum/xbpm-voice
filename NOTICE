@@ -3,7 +3,9 @@ Copyright 2026 Calibrum Sp. z o.o.
 
 Licensed under the Apache License, Version 2.0.
 
-The add-on downloads, at the administrator's request, the NVIDIA Parakeet TDT 0.6B v3 model
+The add-on downloads, at the administrator's request, the NVIDIA Parakeet TDT 0.6B v3 or Canary 1B v2 model
 (CC BY 4.0, author: NVIDIA, ONNX int8 export) and the onnx-asr library (MIT).
+Instead, it can download NVIDIA Nemotron Unified ASR 0.6B (OpenMDW 1.1, Copyright NVIDIA Corporation & Affiliates,
+ONNX int8 export by pisar; the licence text is downloaded with the model) and the sherpa-onnx library (Apache 2.0).
 
 web/index.js contains icons from Lucide (https://lucide.dev), ISC License, Copyright (c) Lucide Contributors.
