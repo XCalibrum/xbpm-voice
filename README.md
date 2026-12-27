@@ -8,9 +8,9 @@ Recordings are not stored and do not leave the server. Polski opis: [README.pl.m
 
 ## Install
 
-1. In XBPM (with add-on support) open **Settings → Add-ons** and click **Install XBPM Voice**, or install
+1. In XBPM (with add-on support) open **Settings → Add-ons** and click **Install Voice**, or install
    [xbpm-voice.zip](https://github.com/XCalibrum/xbpm-voice/releases/latest/download/xbpm-voice.zip) from a file.
-2. In the **XBPM Voice** section click **Install** to download the libraries and a model (see below).
+2. In the **Voice** section click **Install** to download the libraries and a model (see below).
 3. A microphone appears next to the field you type in. The browser needs https or localhost.
 
 If dictation was installed while it was part of XBPM, the model is found and reused.
@@ -33,7 +33,7 @@ pinned revision). Its language is written into the model file, so a change of la
 
 ## Auto Enter after silence
 
-Off by default. Turn it on in **Settings → Add-ons → XBPM Voice** (per user and browser) and choose 3 to 60 seconds of
+Off by default. Turn it on in **Settings → Add-ons → Voice** (per user and browser) and choose 3 to 60 seconds of
 silence. After the text is inserted a countdown is shown, then XBPM Voice presses Enter in the field: a chat message is
 sent, or a form with a single line field is submitted. In a multiline field that does not send on Enter nothing is sent.
 Further speech adds text and restarts the count. Enter is not pressed after a key, a click, a switch to another window
