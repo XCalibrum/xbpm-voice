@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.1
+- The add-on is shown in XBPM as "Voice".
+
 ## 0.3.0
 - Choice of speech model: NVIDIA Canary 1B v2 next to Parakeet. Canary is told the language of the interface instead of guessing it, and is about twice as slow.
 - NVIDIA Nemotron Unified 0.6B as a third model (runs on sherpa-onnx).
