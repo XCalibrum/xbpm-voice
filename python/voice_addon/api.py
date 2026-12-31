@@ -117,11 +117,18 @@ def create_router(host: Any) -> APIRouter:
         return {"text": str(result.get("text", ""))}
 
     async def settings_view(s: Any, actor: Any, current: RemoteSettings) -> dict[str, str]:
-        name = ""
+        name = kind = ""
         if current.credential_id and actor.can("credential.manage"):
             found = await host.api_credentials(s, actor, limit=200)
-            name = next((c["name"] for c in found["items"] if c["id"] == current.credential_id), "")
-        return {"url": current.url, "credential_id": current.credential_id, "credential_name": name}
+            picked = next((c for c in found["items"] if c["id"] == current.credential_id), None)
+            if picked:
+                name, kind = picked["name"], picked["kind"]
+        return {
+            "url": current.url,
+            "credential_id": current.credential_id,
+            "credential_name": name,
+            "credential_kind": kind,
+        }
 
     @router.get("/settings")
     async def get_settings(actor: Any = manage, s: Any = session) -> dict[str, str]:

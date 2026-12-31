@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Interfejs dodatku: `Settings` (Ustawienia → Dodatki) i `Layer` (mikrofon przy polach na każdym ekranie). */
 import { api, humanMessage, ui, useCurrentUser } from "@xbpm/sdk";
-import { Trash2 } from "lucide-react";
+import { KeyRound, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { VOICE_CHANGED, voiceStatus, type RemoteSettings, type VoiceModel, type VoiceStatus } from "./api";
 import { useTexts } from "./texts";
@@ -35,15 +35,64 @@ function AutoEnterSettings() {
   );
 }
 
+interface Credential {
+  id: string;
+  name: string;
+  kind: string;
+}
+
 const CREDENTIALS = {
   path: "/x/voice/credential-options",
-  toItem: (c: { id: string; name: string }) => ({ id: c.id, label: c.name }),
+  toItem: (c: Credential) => ({ id: c.id, label: c.name }),
 };
+
+/** Jak wybór poświadczenia w XBPM: przycisk pokazuje wybrane, wybór w oknie z szukaniem. */
+function TokenPicker({ value, onChange }: { value: RemoteSettings; onChange: (id: string) => void }) {
+  const t = useTexts();
+  const { Button, ChoiceList, PickerDialog } = ui;
+  const [open, setOpen] = useState(false);
+  const label = t("server_token");
+  // nazwę widzi tylko osoba z prawem do poświadczeń, inni sam identyfikator
+  const current = value.credential_name ? `${value.credential_name} · ${t(`kind_${value.credential_kind}`)}` : value.credential_id;
+  return (
+    <div className="space-y-1">
+      <p className="text-sm font-medium">{label}</p>
+      <div className="flex items-center gap-1">
+        <Button type="button" aria-label={t("choose", { label })} onClick={() => setOpen(true)} className="h-auto max-w-full justify-start text-left">
+          <KeyRound size={14} aria-hidden className="shrink-0" />
+          <span className="min-w-0 whitespace-normal break-words">{current || t("server_token_empty")}</span>
+        </Button>
+        {value.credential_id && (
+          <Button variant="ghost" aria-label={t("clear_token")} title={t("clear_token")} onClick={() => onChange("")}>
+            <X size={14} aria-hidden />
+          </Button>
+        )}
+      </div>
+      <PickerDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={label}
+        source={CREDENTIALS}
+        render={(rows) => (
+          <ChoiceList
+            label={label}
+            value={value.credential_id}
+            choices={rows.map((c) => ({ value: c.id, label: c.name, detail: t(`kind_${c.kind}`) }))}
+            onChange={(id) => {
+              onChange(id);
+              setOpen(false);
+            }}
+          />
+        )}
+      />
+    </div>
+  );
+}
 
 /** Gdzie działa model. Widzi i zmienia tylko administrator (`settings.manage`). */
 function ServerSettings({ onSaved }: { onSaved: () => void }) {
   const t = useTexts();
-  const { Alert, PickerField, TextField } = ui;
+  const { Alert, TextField } = ui;
   const [value, setValue] = useState<RemoteSettings | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
@@ -63,19 +112,7 @@ function ServerSettings({ onSaved }: { onSaved: () => void }) {
   return (
     <div className="space-y-2">
       <TextField label={t("server_url")} info={t("server_url_hint")} value={value.url} onCommit={(url) => void save({ url, credential_id: value.credential_id })} />
-      {value.url && (
-        <div className="space-y-1">
-          <p className="text-sm font-medium">{t("server_token")}</p>
-          <PickerField
-            label={t("server_token")}
-            source={CREDENTIALS}
-            value={value.credential_id ? [value.credential_id] : []}
-            onChange={(ids) => void save({ url: value.url, credential_id: ids.filter((id) => id !== value.credential_id).pop() ?? "" })}
-            empty={t("server_token_empty")}
-            addLabel={t("server_token_pick")}
-          />
-        </div>
-      )}
+      {value.url && <TokenPicker value={value} onChange={(credential_id) => void save({ url: value.url, credential_id })} />}
       {problem && <Alert>{problem}</Alert>}
     </div>
   );

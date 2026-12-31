@@ -25,6 +25,7 @@ export interface RemoteSettings {
   url: string;
   credential_id: string;
   credential_name: string;
+  credential_kind: string;
 }
 
 /** Instalacja albo usunięcie modelu: warstwa mikrofonu odświeża stan bez przeładowania strony. */
