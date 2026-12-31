@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib.util
 import io
 import sys
+import tarfile
 import wave
 from pathlib import Path
 
@@ -119,13 +120,14 @@ async def test_remote_speech_server(client, settings, tmp_path):
 
     from voice_addon.service import Voice
 
+    sys.path.append(str(SERVER.parent))  # ``app.py`` importuje sąsiedni ``tts.py``, jak w obrazie
     spec = importlib.util.spec_from_file_location("voice_server", SERVER)
     assert spec and spec.loader
     server = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(server)
     voice = Voice(tmp_path / "speech", install=lambda site, packages: None, load=load)
     token = "t" * 32
-    remote_router.remote.transport = httpx.ASGITransport(app=server.create_app(voice, token))
+    remote_router.remote.transport = httpx.ASGITransport(app=server.create_app(voice, token, server.Tts(tmp_path / "tts")))
 
     r = await client.put("/api/x/voice/settings", json={"url": "ftp://speech"})
     assert r.status_code == 422, r.text
@@ -155,3 +157,39 @@ async def test_remote_speech_server(client, settings, tmp_path):
     # po wyczyszczeniu adresu znów model na serwerze XBPM
     await client.put("/api/x/voice/settings", json={"url": ""})
     assert (await client.get("/api/x/voice/status")).json()["remote"] is False
+
+
+async def test_speech_server_synthesis(tmp_path):
+    """``/tts``: instalacja na żądanie i synteza, tylko z tokenem."""
+    sys.path += [str(SERVER.parents[1] / "python"), str(SERVER.parent)]
+    spec = importlib.util.spec_from_file_location("voice_server", SERVER)  # „app” to też pakiet XBPM
+    assert spec and spec.loader
+    server = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(server)
+    from tts import MODEL
+    from voice_addon.service import Voice
+
+    def download(_url: str, target: Path, _sha: str) -> None:
+        source = target.parent / "src"
+        source.mkdir()
+        (source / "voice.bin").write_bytes(b"x")
+        with tarfile.open(target, "w:bz2") as packed:
+            packed.add(source, MODEL)
+
+    def load(_model: Path):  # type: ignore[no-untyped-def]
+        return lambda text, voice, speed, language: f"RIFF {voice} {language} {text}".encode()
+
+    tts = server.Tts(tmp_path / "tts", download=download, load=load)
+    token = "t" * 32
+    app = server.create_app(Voice(tmp_path / "speech"), token, tts)
+    body = {"text": "dzień dobry", "voice": 7, "speed": 1.0, "language": "pl"}
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://speech") as client:
+        assert (await client.post("/tts/speak", json=body)).status_code == 401
+        client.headers["Authorization"] = f"Bearer {token}"
+        r = await client.post("/tts/speak", json=body)
+        assert r.status_code == 409 and r.json()["error"]["code"] == "voice.tts_missing", r.text
+        assert (await client.post("/tts/install")).status_code == 202
+        await tts.wait()
+        assert (await client.get("/tts")).json() == {"installed": True, "installing": False, "error": ""}
+        assert (await client.post("/tts/speak", json=body)).content == "RIFF 7 pl dzień dobry".encode()
+        assert (await client.post("/tts/speak", json={**body, "voice": 10})).status_code == 422

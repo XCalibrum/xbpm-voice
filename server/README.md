@@ -1,6 +1,7 @@
 # Voice speech server
 
-Runs the speech models of the Voice add-on on a machine other than the XBPM server. Recordings are not stored.
+Runs the speech models of the Voice and Talker add-ons on a machine other than the XBPM server. Recordings are not
+stored.
 
 ## Start
 
@@ -23,6 +24,12 @@ traffic (recordings and the token) is plain HTTP, so outside a trusted network p
 3. Download a model in the same section. It is stored on the speech machine.
 
 Clear the address to run the model on the XBPM server again.
+
+## Connect Talker
+
+In **Settings → Add-ons → Talker**, section **Local mode**, enter the same address, pick the same credential and save.
+Then install Supertonic (the voice) and speech recognition there. Talker recognises speech with the model that is
+turned on for Voice. After an update of the server rebuild the image (`docker compose ... up -d --build`).
 
 ## Stop and remove
 

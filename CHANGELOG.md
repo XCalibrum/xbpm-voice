@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.0
+- The speech server also generates speech (Supertonic), so the Talker add-on can use it. Rebuild the server image.
+
 ## 0.4.0
 - The speech model can run on another machine: a speech server (`server/`) and its address and token in the add-on settings.
 
