@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+name: xbpm-voice-server
+
+services:
+  voice:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: ${VOICE_CPUS:-0} # 0: bez limitu (niższy limit mocno spowalnia)
+    mem_limit: 12g
+    volumes: ["data:/data"]
+    ports:
+      # domyślnie tylko ta maszyna; dla XBPM z innego komputera ustaw VOICE_BIND na adres w sieci
+      - "${VOICE_BIND:-127.0.0.1}:8765:8765"
+    environment:
+      VOICE_TOKEN: ${VOICE_TOKEN:?Ustaw VOICE_TOKEN w pliku .env}
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "3" }
+
+volumes:
+  data:

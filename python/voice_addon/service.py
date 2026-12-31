@@ -13,6 +13,7 @@ import asyncio
 import importlib
 import io
 import logging
+import os
 import shutil
 import subprocess
 import sys
@@ -22,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from app.core.errors import DomainError
+from voice_addon.errors import DomainError
 from voice_addon import nemotron
 
 log = logging.getLogger("abpm.voice")
@@ -95,6 +96,7 @@ def _pip_install(target: Path, packages: tuple[str, ...]) -> None:
 
 def _load(site: Path, model_dir: Path, model: Model) -> Recognizer:
     """Rozpoznawanie próbek PCM16 modelem z ``model_dir``; katalog, którego jeszcze nie ma, jest pobierany."""
+    os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")  # onnxruntime nie ma nic wysyłać
     if str(site) not in sys.path:
         sys.path.append(str(site))  # na końcu: biblioteki aplikacji mają pierwszeństwo
         importlib.invalidate_caches()

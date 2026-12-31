@@ -2,7 +2,8 @@
 
 An add-on for [XBPM](https://github.com/XCalibrum/abpm): dictate into text fields. Speech is recognised by a model
 running on the XBPM server (NVIDIA Parakeet TDT 0.6B v3, Canary 1B v2 or Nemotron Unified 0.6B, European languages including Polish).
-Recordings are not stored and do not leave the server. Polski opis: [README.pl.md](README.pl.md).
+The model can also run on [your own speech server](server/README.md).
+Recordings are not stored. With a model on the XBPM server they do not leave it. Polski opis: [README.pl.md](README.pl.md).
 
 **Requires XBPM 0.4.4 or newer.**
 

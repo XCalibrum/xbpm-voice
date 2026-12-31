@@ -3,7 +3,7 @@
 import { api, humanMessage, ui, useCurrentUser } from "@xbpm/sdk";
 import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { VOICE_CHANGED, voiceStatus, type VoiceModel, type VoiceStatus } from "./api";
+import { VOICE_CHANGED, voiceStatus, type RemoteSettings, type VoiceModel, type VoiceStatus } from "./api";
 import { useTexts } from "./texts";
 import { MAX_SECONDS, MIN_SECONDS, clampSeconds, loadAutoEnter, saveAutoEnter, type AutoEnter } from "./settings";
 
@@ -31,6 +31,52 @@ function AutoEnterSettings() {
             onCommit={(seconds) => change({ ...value, seconds: clampSeconds(seconds) })}
           />
       )}
+    </div>
+  );
+}
+
+const CREDENTIALS = {
+  path: "/x/voice/credential-options",
+  toItem: (c: { id: string; name: string }) => ({ id: c.id, label: c.name }),
+};
+
+/** Gdzie działa model. Widzi i zmienia tylko administrator (`settings.manage`). */
+function ServerSettings({ onSaved }: { onSaved: () => void }) {
+  const t = useTexts();
+  const { Alert, PickerField, TextField } = ui;
+  const [value, setValue] = useState<RemoteSettings | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    // bez uprawnienia sekcji po prostu nie ma
+    api<RemoteSettings>("/x/voice/settings").then(setValue, () => setValue(null));
+  }, []);
+  if (!value) return null;
+  const save = async (next: { url: string; credential_id: string }) => {
+    setProblem(null);
+    try {
+      setValue(await api<RemoteSettings>("/x/voice/settings", { method: "PUT", body: next }));
+      onSaved();
+    } catch (e) {
+      setProblem(humanMessage(e));
+    }
+  };
+  return (
+    <div className="space-y-2">
+      <TextField label={t("server_url")} info={t("server_url_hint")} value={value.url} onCommit={(url) => void save({ url, credential_id: value.credential_id })} />
+      {value.url && (
+        <div className="space-y-1">
+          <p className="text-sm font-medium">{t("server_token")}</p>
+          <PickerField
+            label={t("server_token")}
+            source={CREDENTIALS}
+            value={value.credential_id ? [value.credential_id] : []}
+            onChange={(ids) => void save({ url: value.url, credential_id: ids.filter((id) => id !== value.credential_id).pop() ?? "" })}
+            empty={t("server_token_empty")}
+            addLabel={t("server_token_pick")}
+          />
+        </div>
+      )}
+      {problem && <Alert>{problem}</Alert>}
     </div>
   );
 }
@@ -77,7 +123,13 @@ export function Settings() {
   if (!status) return problem ? <Alert>{problem}</Alert> : null;
   return (
     <div className="space-y-3">
-      {(installing || !status.installed) && <p className="text-sm">{installing ? t("installing") : t("offer")}</p>}
+      <ServerSettings
+        onSaved={() => {
+          void load();
+          window.dispatchEvent(new Event(VOICE_CHANGED));
+        }}
+      />
+      {(installing || !status.installed) && <p className="text-sm">{installing ? t("installing") : t(status.remote ? "offer_remote" : "offer")}</p>}
       {(problem || status.error) && <Alert>{problem || status.error}</Alert>}
       <div className="space-y-1">
         <p className="text-sm font-medium">{t("models")}</p>
@@ -110,7 +162,7 @@ export function Settings() {
             </li>
           ))}
         </ul>
-        <p className="text-xs text-muted">{t("privacy")}</p>
+        <p className="text-xs text-muted">{t(status.remote ? "privacy_remote" : "privacy")}</p>
       </div>
       {status.installed && <AutoEnterSettings />}
       <ConfirmDialog

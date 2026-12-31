@@ -7,15 +7,18 @@ Uruchomienie z katalogu ``backend`` XBPM, po ``npm run pack`` tutaj:
 
 from __future__ import annotations
 
+import importlib.util
 import io
 import sys
 import wave
 from pathlib import Path
 
+import httpx
 import pytest
 
 pytest.importorskip("modules.addons", reason="test działa tylko w środowisku XBPM")
 
+SERVER = Path(__file__).resolve().parents[1] / "server" / "app.py"
 PACKAGE = Path(__file__).resolve().parents[1] / "dist" / "xbpm-voice.zip"
 
 
@@ -103,3 +106,52 @@ async def test_failed_install_reports_error(client, settings, tmp_path):
     await voice.wait()
     status = (await client.get("/api/x/voice/status")).json()
     assert status["installed"] is False and status["error"]
+
+
+async def test_remote_speech_server(client, settings, tmp_path):
+    """XBPM przekazuje instalację i rozpoznawanie na serwer mowy z ``server/app.py``."""
+    local = await _fake(client, settings, tmp_path)
+    remote_router = client._transport.app.state.addons.load("voice").router
+
+    def load(_site: Path, model_dir: Path, _model: object):  # type: ignore[no-untyped-def]
+        model_dir.mkdir(parents=True, exist_ok=True)
+        return lambda frames, language: f"zdalnie {language}"
+
+    from voice_addon.service import Voice
+
+    spec = importlib.util.spec_from_file_location("voice_server", SERVER)
+    assert spec and spec.loader
+    server = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(server)
+    voice = Voice(tmp_path / "speech", install=lambda site, packages: None, load=load)
+    token = "t" * 32
+    remote_router.remote.transport = httpx.ASGITransport(app=server.create_app(voice, token))
+
+    r = await client.put("/api/x/voice/settings", json={"url": "ftp://speech"})
+    assert r.status_code == 422, r.text
+
+    # bez tokenu serwer mowy odmawia, ale XBPM nie odpowiada 401
+    await client.put("/api/x/voice/settings", json={"url": "http://speech:8765/"})
+    status = (await client.get("/api/x/voice/status")).json()
+    assert status["remote"] is True and status["installed"] is False and status["error"]
+    assert (await client.post("/api/x/voice/install")).status_code == 502
+
+    r = await client.post("/api/credentials", json={"name": "Mowa", "kind": "bearer", "secret": {"token": token}})
+    assert r.status_code in (200, 201), r.text
+    credential = r.json()["id"]
+    r = await client.put("/api/x/voice/settings", json={"url": "http://speech:8765", "credential_id": credential})
+    assert r.json()["credential_name"] == "Mowa", r.text
+    assert (await client.delete(f"/api/credentials/{credential}")).status_code == 409
+
+    assert (await client.post("/api/x/voice/install")).status_code == 202
+    await voice.wait()
+    assert (await client.get("/api/x/voice/status")).json()["installed"] is True
+    r = await client.post("/api/x/voice/transcribe?language=de", content=_wav(), headers=WAV)
+    assert r.json() == {"text": "zdalnie de"}, r.text
+    r = await client.post("/api/x/voice/transcribe", content=b"abc", headers=WAV)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "voice.format", r.text
+    assert local.active is None
+
+    # po wyczyszczeniu adresu znów model na serwerze XBPM
+    await client.put("/api/x/voice/settings", json={"url": ""})
+    assert (await client.get("/api/x/voice/status")).json()["remote"] is False

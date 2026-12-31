@@ -1,8 +1,8 @@
 # XBPM Voice
 
 Dodatek do [XBPM](https://github.com/XCalibrum/abpm): dyktowanie do pól tekstowych. Mowę rozpoznaje model działający
-na serwerze XBPM (NVIDIA Parakeet TDT 0.6B v3, Canary 1B v2 albo Nemotron Unified 0.6B, języki europejskie, w tym polski). Nagrania nie są zapisywane i nie
-opuszczają serwera.
+na serwerze XBPM (NVIDIA Parakeet TDT 0.6B v3, Canary 1B v2 albo Nemotron Unified 0.6B, języki europejskie, w tym polski). Model może też działać na
+[własnym serwerze mowy](server/README.md). Nagrania nie są zapisywane, a przy modelu na serwerze XBPM nie opuszczają go.
 
 **Wymaga XBPM 0.4.4 lub nowszego.**
 

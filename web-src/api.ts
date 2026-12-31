@@ -17,6 +17,14 @@ export interface VoiceStatus {
   error: string;
   models: VoiceModel[];
   max_seconds: number;
+  /** model działa na zewnętrznym serwerze mowy */
+  remote: boolean;
+}
+
+export interface RemoteSettings {
+  url: string;
+  credential_id: string;
+  credential_name: string;
 }
 
 /** Instalacja albo usunięcie modelu: warstwa mikrofonu odświeża stan bez przeładowania strony. */

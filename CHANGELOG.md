@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.0
+- The speech model can run on another machine: a speech server (`server/`) and its address and token in the add-on settings.
+
 ## 0.3.1
 - The add-on is shown in XBPM as "Voice".
 
